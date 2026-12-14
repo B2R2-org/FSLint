@@ -234,6 +234,34 @@ let make m =
       override _.ToString() = m }
 """
 
+  /// With two '$' a specifier takes two '%' and a hole opens with '{{'.
+  let badExtendedSpecifierTest =
+    "\nlet show addr = $$\"\"\"0x%%08x{{addr}}\"\"\"\n"
+
+  let badTripleDollarSpecifierTest =
+    "\nlet show n = $$$\"\"\"%%%x{{{n}}}\"\"\"\n"
+
+  /// A '%' short of the '$' count is text, and so is a single brace.
+  let goodExtendedTest =
+    "\nlet show n =\n"
+    + "  [ $$\"\"\"%x{{n}}\"\"\"\n"
+    + "    $$\"\"\"%%d{{n}}\"\"\"\n"
+    + "    $$\"\"\"{n} 100% {{n}}\"\"\" ]\n"
+
+  let badHoleOnNextLineTest =
+    "\nlet show n =\n  $\"\"\"%x{\n      n}\"\"\"\n"
+
+  let badCommentInHoleTest =
+    """
+let show n = $"%x{(* c *) n}"
+"""
+
+  /// 'nameof' is settled at compile time and brings nothing in.
+  let goodNameofTest =
+    """
+let names = [ nameof sprintf; nameof (printfn) ]
+"""
+
   let goodInterpolationTest =
     """
 let show name addr count n =
@@ -315,10 +343,19 @@ let show n = String.Format("{0}", n)
     assertOne (specifierMsg "%x") 2 20 badSpecifierAfterHoleTest
 
   [<TestMethod>]
+  member _.``[NativeAot] Specifier Is Found Whatever Opens The Hole``() =
+    assertOne (specifierMsg "%%08x") 2 23 badExtendedSpecifierTest
+    assertOne (specifierMsg "%%%x") 2 19 badTripleDollarSpecifierTest
+    assertOne (specifierMsg "%x") 3 6 badHoleOnNextLineTest
+    assertOne (specifierMsg "%x") 2 15 badCommentInHoleTest
+    assertNone goodExtendedTest
+
+  [<TestMethod>]
   member _.``[NativeAot] Interpolation Without Printf Is Not Reported``() =
     assertNone goodInterpolationTest
     assertNone goodFailwithTest
     assertNone goodStringFormatTest
+    assertNone goodNameofTest
 
   /// Both rules hold outside strict mode too. `isStrict` is shared by every
   /// test, so this one runs apart from the parallel ones.

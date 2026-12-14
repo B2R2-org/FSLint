@@ -3,6 +3,7 @@
 /// and ILC's warnings about it name no call site of ours.
 module B2R2.FSLint.NativeAotConvention
 
+open System
 open System.Text.RegularExpressions
 open FSharp.Compiler.Text
 open FSharp.Compiler.Syntax
@@ -47,53 +48,69 @@ let private checkIdent src (id: Ident) =
   else
     ()
 
-/// A printf specifier ending the text before a hole: flags, width, precision,
-/// and the letter.
-let private trailingSpecifier = Regex @"%[-+0 ]*\d*(\.\d+)?[a-zA-Z]$"
+/// A printf specifier ending the text before a hole: the run of '%', then
+/// flags, width, precision, and the letter.
+let private trailingSpecifier = Regex @"(%+)([-+0 ]*\d*(?:\.\d+)?[a-zA-Z])$"
 
-/// The two specifiers that format without going through printf.
-let private isPlainSpecifier spec = spec = "%s" || spec = "%d"
+/// How many '$' open the interpolated string. A specifier takes that many '%',
+/// and a hole opens with that many '{'.
+let private dollarCount (src: ISourceText) (range: range) =
+  src.GetLineString(range.StartLine - 1).Substring(range.StartColumn)
+  |> Seq.takeWhile (fun c -> c = '$' || c = '@')
+  |> Seq.filter (fun c -> c = '$')
+  |> Seq.length
 
-/// True when the '%' at the index is a '%%' escape's second half, which is the
-/// case when an odd number of '%' run up to it.
-let private isEscaped (text: string) index =
-  let mutable count = 0
-  let mutable i = index - 1
-  while i >= 0 && text[i] = '%' do
-    count <- count + 1
-    i <- i - 1
-  count % 2 = 1
+/// Where a run of '%' ends in a specifier, and the specifier as written. With
+/// one '$', '%%' is an escape, so an odd run ends in one. With more, a run of
+/// exactly as many '%' as '$' is one, and a shorter run is text.
+let private specifierStart dollars (found: Match) =
+  let run = found.Groups[1].Length
+  if dollars = 1 && run % 2 = 1 then Some(found.Index + run - 1)
+  elif dollars > 1 && run = dollars then Some found.Index
+  else None
 
-/// The column of the '{' opening the hole whose expression starts at the
-/// position, when it shares that expression's line.
-let private braceColumn (line: string) (start: pos) =
-  let mutable col = start.Column - 1
-  while col >= 0 && line[col] = ' ' do
-    col <- col - 1
-  if col >= 0 && line[col] = '{' then Some col else None
+/// The text of a string part on the row its hole opens on, up to the braces.
+/// The part's range ends just past them, wherever the hole's expression
+/// starts and whatever stands before it.
+let private textBeforeHole (src: ISourceText) dollars (part: range) =
+  let line = src.GetLineString(part.EndLine - 1)
+  let first = if part.StartLine = part.EndLine then part.StartColumn else 0
+  let braces = part.EndColumn - dollars
+  if braces >= first && line.Substring(braces, dollars) = String('{', dollars)
+  then Some(first, line.Substring(first, braces - first))
+  else None
 
 /// A specifier written before a hole sends the whole string through printf.
 /// Only a bare '%s' or '%d' is formatted without it.
-let private checkHole (src: ISourceText) (expr: SynExpr) =
-  let start = expr.Range.Start
-  let line = src.GetLineString(start.Line - 1)
-  match braceColumn line start with
-  | Some brace ->
-    let before = line.Substring(0, brace)
-    let found = trailingSpecifier.Match before
-    if found.Success
-      && not (isEscaped before found.Index)
-      && not (isPlainSpecifier found.Value)
-    then
+let private checkTextBeforeHole src dollars (part: range) =
+  match textBeforeHole src dollars part with
+  | Some(first, text) ->
+    let found = trailingSpecifier.Match text
+    let letter = found.Groups[2].Value
+    match specifierStart dollars found with
+    | Some start when found.Success && letter <> "s" && letter <> "d" ->
+      let line = part.EndLine
       let range =
-        Range.mkRange expr.Range.FileName
-          (Position.mkPos start.Line found.Index)
-          (Position.mkPos start.Line brace)
-      specifierMessage found.Value |> reportWarn src range
-    else
+        Range.mkRange part.FileName
+          (Position.mkPos line (first + start))
+          (Position.mkPos line (first + text.Length))
+      specifierMessage (text.Substring start) |> reportWarn src range
+    | _ ->
       ()
   | None ->
     ()
+
+/// Each string part followed by a hole: the text before the hole.
+let private checkSpecifiers src (range: range) parts =
+  let dollars = dollarCount src range
+  parts
+  |> List.pairwise
+  |> List.iter (function
+    | SynInterpolatedStringPart.String(_, part),
+      SynInterpolatedStringPart.FillExpr _ ->
+      checkTextBeforeHole src dollars part
+    | _ ->
+      ())
 
 let private bindingExpr (SynBinding(expr = expr)) = expr
 
@@ -245,15 +262,21 @@ let private structuredChildren = function
 /// them: a name of the printf family is reported wherever it stands.
 let rec private checkPrintfIn src expr =
   match expr with
+  | SynExpr.App(funcExpr = SynExpr.Ident id) when id.idText = "nameof" ->
+    () (* settled at compile time: what it names is not used *)
+  | _ ->
+    checkNode src expr
+    for child in structuredChildren expr do checkPrintfIn src child
+
+and private checkNode src = function
   | SynExpr.Ident id ->
     checkIdent src id
   | SynExpr.LongIdent(longDotId = lid) ->
     List.tryLast lid.LongIdent |> Option.iter (checkIdent src)
-  | SynExpr.InterpolatedString(contents = parts) ->
-    for hole in fillExprs parts do checkHole src hole
+  | SynExpr.InterpolatedString(contents = parts; range = range) ->
+    checkSpecifiers src range parts
   | _ ->
     ()
-  for child in structuredChildren expr do checkPrintfIn src child
 
 let rec private declExprs = function
   | SynModuleDecl.Let(bindings = bindings) ->

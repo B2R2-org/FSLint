@@ -322,11 +322,6 @@ and checkExpression src = function
   | SynExpr.LongIdent(longDotId = lid) ->
     let SynLongIdent(id = lid; dotRanges = dotRanges) = lid
     FunctionCallConvention.checkDotsGetSpacing src lid dotRanges
-    List.tryLast lid |> Option.iter (NativeAotConvention.checkIdent src)
-  | SynExpr.Ident id ->
-    NativeAotConvention.checkIdent src id
-  | SynExpr.InterpolatedString(contents = parts) ->
-    NativeAotConvention.checkInterpolation src parts
   | SynExpr.LongIdentSet(expr = expr) ->
     checkExpression src expr
   | SynExpr.DotIndexedSet(objectExpr = objectExpr
@@ -366,7 +361,9 @@ and checkExpression src = function
   | SynExpr.DotIndexedGet _
   | SynExpr.DotNamedIndexedPropertySet _
   | SynExpr.Fixed _
+  | SynExpr.Ident _
   | SynExpr.IndexRange _
+  | SynExpr.InterpolatedString _
   | SynExpr.NamedIndexedPropertySet _
   | SynExpr.Null _
   | SynExpr.ObjExpr _
@@ -757,6 +754,7 @@ let checkWithAST (src: ISourceText) = function
     try
       setTrivia (src.GetLineCount()) codeTrivia
       NativeAotConvention.checkStructToString src modules
+      NativeAotConvention.checkPrintf src modules
       modules
       |> List.iter (fun m ->
         let SynModuleOrNamespace(longId = lid

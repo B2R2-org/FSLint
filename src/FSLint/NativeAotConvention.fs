@@ -23,14 +23,27 @@ let private printfFunctions =
         "kbprintf"
         "kfprintf" ]
 
-/// A name of the printf family, wherever it stands: called, or handed on as a
-/// value. Any one of them brings the whole of printf in. A function of the
-/// project's own under such a name is reported too, as the name promises
-/// printf behavior.
-let checkIdent src (id: Ident) =
+let private printfMessage name =
+  $"'{name}' brings FSharp.Core's printf implementation in, "
+  + "which Native AOT cannot fully support; "
+  + "use an interpolated string, such as $\"0x{addr:x}\"."
+
+let private specifierMessage spec =
+  $"Format specifier '{spec}' in an interpolated string goes through "
+  + "printf; use a .NET format in the hole instead, such as {addr:x}."
+
+let private structMessage name =
+  $"Struct record or union '{name}' does not override ToString. "
+  + "The ToString that F# generates formats the value with printf '%+A', "
+  + "which throws under Native AOT for a value type; "
+  + "define 'override this.ToString()'."
+
+/// A name of the printf family: called, or handed on as a value. Any one of
+/// them brings the whole of printf in. A function of the project's own under
+/// such a name is reported too, as the name promises printf behavior.
+let private checkIdent src (id: Ident) =
   if printfFunctions.Contains id.idText then
-    $"Replace '{id.idText}' with an interpolated string for Native AOT"
-    |> reportWarn src id.idRange
+    printfMessage id.idText |> reportWarn src id.idRange
   else
     ()
 
@@ -59,6 +72,8 @@ let private braceColumn (line: string) (start: pos) =
     col <- col - 1
   if col >= 0 && line[col] = '{' then Some col else None
 
+/// A specifier written before a hole sends the whole string through printf.
+/// Only a bare '%s' or '%d' is formatted without it.
 let private checkHole (src: ISourceText) (expr: SynExpr) =
   let start = expr.Range.Start
   let line = src.GetLineString(start.Line - 1)
@@ -74,20 +89,196 @@ let private checkHole (src: ISourceText) (expr: SynExpr) =
         Range.mkRange expr.Range.FileName
           (Position.mkPos start.Line found.Index)
           (Position.mkPos start.Line brace)
-      $"Replace '{found.Value}' with a .NET format in the hole for Native AOT"
-      |> reportWarn src range
+      specifierMessage found.Value |> reportWarn src range
     else
       ()
   | None ->
     ()
 
-/// A specifier written before a hole sends the whole string through printf.
-/// Only a bare '%s' or '%d' is formatted without it.
-let checkInterpolation src (parts: SynInterpolatedStringPart list) =
-  for part in parts do
-    match part with
-    | SynInterpolatedStringPart.FillExpr(expr, _) -> checkHole src expr
-    | SynInterpolatedStringPart.String _ -> ()
+let private bindingExpr (SynBinding(expr = expr)) = expr
+
+let private clauseExprs (SynMatchClause(whenExpr = whenExpr
+                                        resultExpr = resultExpr)) =
+  Option.toList whenExpr @ [ resultExpr ]
+
+let private fillExprs parts =
+  parts
+  |> List.choose (function
+    | SynInterpolatedStringPart.FillExpr(expr, _) -> Some expr
+    | SynInterpolatedStringPart.String _ -> None)
+
+/// The expressions a member holds.
+let rec private memberExprs = function
+  | SynMemberDefn.Member(binding, _) ->
+    [ bindingExpr binding ]
+  | SynMemberDefn.GetSetMember(get, set, _, _) ->
+    Option.toList get @ Option.toList set |> List.map bindingExpr
+  | SynMemberDefn.LetBindings(bindings = bindings) ->
+    List.map bindingExpr bindings
+  | SynMemberDefn.AutoProperty(synExpr = expr)
+  | SynMemberDefn.ImplicitInherit(inheritArgs = expr) ->
+    [ expr ]
+  | SynMemberDefn.Interface(members = Some members) ->
+    List.collect memberExprs members
+  | _ ->
+    []
+
+let private interfaceImplExprs (SynInterfaceImpl(bindings = bindings
+                                                 members = members)) =
+  List.map bindingExpr bindings @ List.collect memberExprs members
+
+let private recordFieldExprs fields =
+  fields
+  |> List.choose (function
+    | SynExprRecordFieldOrSpread.Field(SynExprRecordField(expr = expr), _) ->
+      expr
+    | SynExprRecordFieldOrSpread.Spread(SynExprSpread(expr = expr), _) ->
+      Some expr)
+
+let private anonFieldExprs fields =
+  fields
+  |> List.map (function
+    | SynExprAnonRecordFieldOrSpread.Field(SynExprAnonRecordField(expr = e), _)
+    | SynExprAnonRecordFieldOrSpread.Spread(SynExprSpread(expr = e), _) -> e)
+
+/// The children of an expression that holds exactly one.
+let private onlyChild = function
+  | SynExpr.Paren(expr = e)
+  | SynExpr.Typed(expr = e)
+  | SynExpr.Do(expr = e)
+  | SynExpr.DoBang(expr = e)
+  | SynExpr.Assert(expr = e)
+  | SynExpr.Lazy(expr = e)
+  | SynExpr.Fixed(expr = e)
+  | SynExpr.ArrayOrListComputed(expr = e)
+  | SynExpr.ComputationExpr(expr = e)
+  | SynExpr.IndexFromEnd(expr = e)
+  | SynExpr.InferredUpcast(expr = e)
+  | SynExpr.InferredDowncast(expr = e)
+  | SynExpr.Upcast(expr = e)
+  | SynExpr.Downcast(expr = e)
+  | SynExpr.TypeTest(expr = e)
+  | SynExpr.AddressOf(expr = e)
+  | SynExpr.TraitCall(argExpr = e)
+  | SynExpr.YieldOrReturn(expr = e)
+  | SynExpr.YieldOrReturnFrom(expr = e)
+  | SynExpr.New(expr = e)
+  | SynExpr.TypeApp(expr = e)
+  | SynExpr.DotGet(expr = e)
+  | SynExpr.DotLambda(expr = e)
+  | SynExpr.LongIdentSet(expr = e)
+  | SynExpr.Lambda(body = e)
+  | SynExpr.DebugPoint(innerExpr = e)
+  | SynExpr.FromParseError(expr = e)
+  | SynExpr.DiscardAfterMissingQualificationAfterDot(expr = e) -> Some e
+  | _ -> None
+
+/// The children of an expression that holds two or more, in no structure of
+/// their own.
+let private severalChildren = function
+  | SynExpr.App(funcExpr = a; argExpr = b)
+  | SynExpr.Sequential(expr1 = a; expr2 = b)
+  | SynExpr.While(whileExpr = a; doExpr = b)
+  | SynExpr.WhileBang(whileExpr = a; doExpr = b)
+  | SynExpr.ForEach(enumExpr = a; bodyExpr = b)
+  | SynExpr.DotSet(targetExpr = a; rhsExpr = b)
+  | SynExpr.Set(targetExpr = a; rhsExpr = b)
+  | SynExpr.DotIndexedGet(objectExpr = a; indexArgs = b)
+  | SynExpr.NamedIndexedPropertySet(expr1 = a; expr2 = b)
+  | SynExpr.JoinIn(lhsExpr = a; rhsExpr = b)
+  | SynExpr.TryFinally(tryExpr = a; finallyExpr = b)
+  | SynExpr.Quote(operator = a; quotedExpr = b)
+  | SynExpr.Dynamic(funcExpr = a; argExpr = b)
+  (* Its third part is the first two again, joined as one sequence. *)
+  | SynExpr.SequentialOrImplicitYield(expr1 = a; expr2 = b) ->
+    [ a; b ]
+  | SynExpr.For(identBody = a; toBody = b; doBody = c)
+  | SynExpr.DotIndexedSet(objectExpr = a; indexArgs = b; valueExpr = c)
+  | SynExpr.DotNamedIndexedPropertySet(targetExpr = a
+                                       argExpr = b
+                                       rhsExpr = c) ->
+    [ a; b; c ]
+  | SynExpr.IfThenElse(ifExpr = a; thenExpr = b; elseExpr = c) ->
+    a :: b :: Option.toList c
+  | SynExpr.IndexRange(expr1 = a; expr2 = b) ->
+    Option.toList a @ Option.toList b
+  | SynExpr.Tuple(exprs = exprs)
+  | SynExpr.ArrayOrList(exprs = exprs) ->
+    exprs
+  | _ ->
+    []
+
+/// The children of an expression that holds bindings, clauses or fields.
+let private structuredChildren = function
+  | SynExpr.LetOrUse letOrUse ->
+    List.map bindingExpr letOrUse.Bindings @ [ letOrUse.Body ]
+  | SynExpr.Match(expr = expr; clauses = clauses)
+  | SynExpr.MatchBang(expr = expr; clauses = clauses)
+  | SynExpr.TryWith(tryExpr = expr; withCases = clauses) ->
+    expr :: List.collect clauseExprs clauses
+  | SynExpr.MatchLambda(matchClauses = clauses) ->
+    List.collect clauseExprs clauses
+  | SynExpr.ObjExpr(argOptions = args
+                    bindings = bindings
+                    members = members
+                    extraImpls = impls) ->
+    (args |> Option.map fst |> Option.toList)
+    @ List.map bindingExpr bindings
+    @ List.collect memberExprs members
+    @ List.collect interfaceImplExprs impls
+  | SynExpr.Record(baseInfo = baseInfo
+                   copyInfo = copy
+                   recordFields = fields) ->
+    (baseInfo |> Option.map (fun (_, e, _, _, _) -> e) |> Option.toList)
+    @ (copy |> Option.map fst |> Option.toList)
+    @ recordFieldExprs fields
+  | SynExpr.AnonRecd(copyInfo = copy; recordFields = fields) ->
+    (copy |> Option.map fst |> Option.toList) @ anonFieldExprs fields
+  | SynExpr.InterpolatedString(contents = parts) ->
+    fillExprs parts
+  | expr ->
+    match onlyChild expr with
+    | Some child -> [ child ]
+    | None -> severalChildren expr
+
+/// Every expression under this one, the rules above it walking only some of
+/// them: a name of the printf family is reported wherever it stands.
+let rec private checkPrintfIn src expr =
+  match expr with
+  | SynExpr.Ident id ->
+    checkIdent src id
+  | SynExpr.LongIdent(longDotId = lid) ->
+    List.tryLast lid.LongIdent |> Option.iter (checkIdent src)
+  | SynExpr.InterpolatedString(contents = parts) ->
+    for hole in fillExprs parts do checkHole src hole
+  | _ ->
+    ()
+  for child in structuredChildren expr do checkPrintfIn src child
+
+let rec private declExprs = function
+  | SynModuleDecl.Let(bindings = bindings) ->
+    List.map bindingExpr bindings
+  | SynModuleDecl.Expr(expr = expr) ->
+    [ expr ]
+  | SynModuleDecl.Types(typeDefns, _) ->
+    typeDefns
+    |> List.collect (fun (SynTypeDefn(typeRepr = repr; members = members)) ->
+      match repr with
+      | SynTypeDefnRepr.ObjectModel(_, inner, _) -> inner @ members
+      | _ -> members)
+    |> List.collect memberExprs
+  | SynModuleDecl.Exception(SynExceptionDefn(members = members), _) ->
+    List.collect memberExprs members
+  | SynModuleDecl.NestedModule(decls = decls) ->
+    List.collect declExprs decls
+  | _ ->
+    []
+
+/// Reports printf wherever the file uses it: a printf function, or a printf
+/// specifier in an interpolated string.
+let checkPrintf src (modules: SynModuleOrNamespace list) =
+  for SynModuleOrNamespace(decls = decls) in modules do
+    for expr in List.collect declExprs decls do checkPrintfIn src expr
 
 let rec private typeDefnsOf decls =
   decls
@@ -155,5 +346,4 @@ let checkStructToString src (modules: SynModuleOrNamespace list) =
       typeDefnsOf decls)
   let extended = extendedWithToString typeDefns
   for id in List.choose (bareStructName extended) typeDefns do
-    $"Override ToString in struct '{id.idText}' for Native AOT"
-    |> reportWarn src id.idRange
+    structMessage id.idText |> reportWarn src id.idRange

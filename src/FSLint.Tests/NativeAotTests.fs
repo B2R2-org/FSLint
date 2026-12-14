@@ -6,11 +6,16 @@ open B2R2.FSLint
 [<TestClass>]
 type NativeAotTests() =
 
+  /// True for a report of the Native AOT rules. The specifier report does not
+  /// name Native AOT, so it is told apart by its own opening words.
+  let isAotReport (message: string) =
+    message.Contains "Native AOT" || message.Contains "Format specifier '"
+
   /// What the Native AOT rules said of the source, leaving out whatever the
   /// other rules found in it.
   let aotErrors source =
     lintErrors source
-    |> List.filter (fun (e: LintError) -> e.Message.EndsWith "for Native AOT")
+    |> List.filter (fun (e: LintError) -> isAotReport e.Message)
 
   let assertOne (expected: string) (line: int) (column: int) source =
     match aotErrors source with
@@ -24,13 +29,20 @@ type NativeAotTests() =
   let assertNone source =
     Assert.AreEqual<int>(0, (aotErrors source).Length)
 
-  let structMsg name = $"Override ToString in struct '{name}' for Native AOT"
+  let structMsg name =
+    $"Struct record or union '{name}' does not override ToString. "
+    + "The ToString that F# generates formats the value with printf '%+A', "
+    + "which throws under Native AOT for a value type; "
+    + "define 'override this.ToString()'."
 
   let printfMsg name =
-    $"Replace '{name}' with an interpolated string for Native AOT"
+    $"'{name}' brings FSharp.Core's printf implementation in, "
+    + "which Native AOT cannot fully support; "
+    + "use an interpolated string, such as $\"0x{addr:x}\"."
 
   let specifierMsg spec =
-    $"Replace '{spec}' with a .NET format in the hole for Native AOT"
+    $"Format specifier '{spec}' in an interpolated string goes through "
+    + "printf; use a .NET format in the hole instead, such as {addr:x}."
 
   let badStructUnionTest =
     """
@@ -190,6 +202,38 @@ type [<Struct>] Span =
   { Start: int }
 """
 
+  /// Positions the other rules do not walk into still name printf.
+  let badPrintfInHoleTest =
+    "\nlet show n = $\"\"\"{sprintf \"%d\" n}\"\"\"\n"
+
+  let badPrintfInMatchBangTest =
+    """
+let run x =
+  async {
+    match! x with
+    | _ -> printfn "done"
+  }
+"""
+
+  let badPrintfInAssertTest =
+    """
+let check s = assert (sprintf "%s" s = "")
+"""
+
+  let badPrintfInForBoundTest =
+    """
+let count n =
+  for i = 0 to (sprintf "%d" n).Length do
+    ignore i
+"""
+
+  let badPrintfInBaseCallTest =
+    """
+let make m =
+  { new System.Exception(sprintf "%s" m) with
+      override _.ToString() = m }
+"""
+
   let goodInterpolationTest =
     """
 let show name addr count n =
@@ -239,6 +283,30 @@ let show n = String.Format("{0}", n)
     assertOne (printfMsg "kprintf") 2 24 badQualifiedPrintfTest
 
   [<TestMethod>]
+  member _.``[NativeAot] Printf Is Reported Where Other Rules Do Not Walk``() =
+    assertOne (printfMsg "sprintf") 2 18 badPrintfInHoleTest
+    assertOne (printfMsg "printfn") 5 11 badPrintfInMatchBangTest
+    assertOne (printfMsg "sprintf") 2 22 badPrintfInAssertTest
+    assertOne (printfMsg "sprintf") 3 16 badPrintfInForBoundTest
+    assertOne (printfMsg "sprintf") 3 25 badPrintfInBaseCallTest
+
+  /// The full text of each report, written out once.
+  [<TestMethod>]
+  member _.``[NativeAot] Report Texts``() =
+    "Struct record or union 'BinaryID' does not override ToString. The "
+    + "ToString that F# generates formats the value with printf '%+A', which "
+    + "throws under Native AOT for a value type; define "
+    + "'override this.ToString()'."
+    |> fun text -> assertOne text 3 5 badStructUnionTest
+    "'sprintf' brings FSharp.Core's printf implementation in, which Native "
+    + "AOT cannot fully support; use an interpolated string, such as "
+    + "$\"0x{addr:x}\"."
+    |> fun text -> assertOne text 2 22 badSprintfTest
+    "Format specifier '%08x' in an interpolated string goes through printf; "
+    + "use a .NET format in the hole instead, such as {addr:x}."
+    |> fun text -> assertOne text 2 20 badSpecifierTest
+
+  [<TestMethod>]
   member _.``[NativeAot] Printf Specifier In Interpolation Is Reported``() =
     assertOne (specifierMsg "%08x") 2 20 badSpecifierTest
     assertOne (specifierMsg "%5d") 2 15 badWidthSpecifierTest
@@ -269,7 +337,7 @@ let show n = String.Format("{0}", n)
           Assert.ThrowsException<LintException>(fun () ->
             Program.linterForFs.Lint(FakeFsPath, source))
         match ex :> exn with
-        | LintException msg -> StringAssert.EndsWith(msg, "for Native AOT")
+        | LintException msg -> Assert.IsTrue(isAotReport msg, msg)
         | _ -> Assert.Fail "Expected LintException"
     finally
       isStrict <- true

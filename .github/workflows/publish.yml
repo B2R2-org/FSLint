@@ -162,9 +162,27 @@ jobs:
             exit 1
           }
 
+      # The VsixPublisher of the runner's Visual Studio cannot load its own
+      # Microsoft.Identity.Client since Visual Studio 18.12 (VsixPub0031), so
+      # publish with the one in the VSSDK build tools package the build restores.
       - name: Publish to Visual Studio Marketplace
-        uses: cezarypiatek/VsixPublisherAction@1.0
-        with:
-          extension-file: 'extension/vs/bin/Release/FSLint.VisualStudio.vsix'
-          publish-manifest-file: 'extension/vs/publishManifest.json'
-          personal-access-code: ${{ secrets.AZURE_TOKEN }}
+        shell: pwsh
+        env:
+          AZURE_TOKEN: ${{ secrets.AZURE_TOKEN }}
+        run: |
+          $project = [xml](Get-Content extension/vs/FSLint.VisualStudio.csproj)
+          $version = ($project.Project.ItemGroup.PackageReference |
+            Where-Object Include -eq 'Microsoft.VSSDK.BuildTools').Version
+          $packages = (dotnet nuget locals global-packages --list) `
+            -replace '^global-packages:\s*', ''
+          $publisher = Join-Path $packages `
+            "microsoft.vssdk.buildtools/$version/tools/vssdk/bin/VsixPublisher.exe"
+          if (-not (Test-Path $publisher)) {
+            Write-Error "VsixPublisher not found: $publisher"
+            exit 1
+          }
+          & $publisher publish `
+            -personalAccessToken $env:AZURE_TOKEN `
+            -payload extension/vs/bin/Release/FSLint.VisualStudio.vsix `
+            -publishManifest extension/vs/publishManifest.json
+          exit $LASTEXITCODE

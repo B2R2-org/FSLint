@@ -47,6 +47,8 @@
     <Compile Include="IfThenElseTests.fs" />
     <Compile Include="LineBreakTests.fs" />
     <Compile Include="RowLengthTests.fs" />
+    <Compile Include="NativeAotTests.fs" />
+    <Compile Include="NativeAotCoverageTests.fs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -20,7 +20,7 @@ type LineBreakTests() =
 
   let goodBranchInlineTest =
     """
-    if foo then printfn "good" else printfn "good2"
+    if foo then Console.WriteLine "good" else Console.WriteLine "good2"
 """
 
   /// The 'then' body is too wide to travel back up beside its keyword, and one
@@ -28,39 +28,39 @@ type LineBreakTests() =
   let goodBranchBrokenTest =
     """
     if foo then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "good2"
+      Console.WriteLine "good2"
 """
 
   let goodBranchElifTest =
     """
     if foo then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     elif bar then
-      printfn "good2"
+      Console.WriteLine "good2"
     else
-      printfn "good3"
+      Console.WriteLine "good3"
 """
 
   let badBranchTest =
     """
-    if foo then printfn "bad"
+    if foo then Console.WriteLine "bad"
     else
-      printfn "bad2"
+      Console.WriteLine "bad2"
 """
 
   let badBranchElifTest =
     """
-    if foo then printfn "bad"
+    if foo then Console.WriteLine "bad"
     elif bar then
-      printfn "bad2"
-    else printfn "bad3"
+      Console.WriteLine "bad2"
+    else Console.WriteLine "bad3"
 """
 
   let goodConditionInlineTest =
     """
-    if foo && bar && baz then printfn "good" else printfn "good2"
+    if a && b && c then Console.WriteLine "good" else Console.WriteLine "good2"
 """
 
   /// A condition too long for its line breaks across several; the branches
@@ -70,9 +70,9 @@ type LineBreakTests() =
     if isSomethingRatherLongHere &&
        isAnotherRatherLongCondition &&
        isYetAnotherLongCondition then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "another message far too long to sit beside its keyword as well"
+      Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   /// Mixing '&&' and '||' changes nothing: unparenthesised, the operands form
@@ -82,9 +82,9 @@ type LineBreakTests() =
     if isSomethingRatherLongHere &&
        isAnotherRatherLongCondition ||
        isYetAnotherLongCondition then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "another message far too long to sit beside its keyword as well"
+      Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   /// Parentheses mark a nested group, so the parenthesised operand is judged on
@@ -93,9 +93,9 @@ type LineBreakTests() =
     """
     if (isSomethingRatherLongHere && isAnotherRatherLongCondition) ||
        isYetAnotherLongCondition then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "another message far too long to sit beside its keyword as well"
+      Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   /// Without parentheses the '&&' separator is un-broken while the '||' one is
@@ -105,25 +105,25 @@ type LineBreakTests() =
     """
     if isSomethingRatherLongHere && isAnotherRatherLongCondition ||
        isYetAnotherLongCondition then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "another message far too long to sit beside its keyword as well"
+      Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   let badConditionTest =
     """
     if isSomethingRatherLongHere && isAnotherRatherLongCondition &&
        isYetAnotherLongCondition then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "another message far too long to sit beside its keyword as well"
+      Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   let goodCaseInlineTest =
     """
     match value with
-    | 1 -> printfn "good"
-    | _ -> printfn "good2"
+    | 1 -> Console.WriteLine "good"
+    | _ -> Console.WriteLine "good2"
 """
 
   /// One case body too wide to travel back up beside its arrow, and the whole
@@ -132,17 +132,17 @@ type LineBreakTests() =
     """
     match value with
     | 1 ->
-      printfn "a message that is much too long to sit beside its arrow there"
+      Console.WriteLine "a message that is too long to sit beside its arrow."
     | _ ->
-      printfn "good2"
+      Console.WriteLine "good2"
 """
 
   let badCaseTest =
     """
     match value with
-    | 1 -> printfn "bad"
+    | 1 -> Console.WriteLine "bad"
     | _ ->
-      printfn "bad2"
+      Console.WriteLine "bad2"
 """
 
   /// `function` introduces the very same cases as `match`, so it is held to
@@ -151,17 +151,17 @@ type LineBreakTests() =
     """
     let func = function
       | 1 ->
-        printfn "a message that is much too long to sit beside its arrow here"
+        Console.WriteLine "a message that is too long to sit beside its arrow"
       | _ ->
-        printfn "good2"
+        Console.WriteLine "good2"
 """
 
   let badLambdaCaseTest =
     """
     let func = function
       | 1 ->
-        printfn "bad"
-      | _ -> printfn "bad2"
+        Console.WriteLine "bad"
+      | _ -> Console.WriteLine "bad2"
 """
 
   let goodCtorParamInlineTest =
@@ -252,24 +252,24 @@ type TestClass(lookup: Map<int, string,
   let goodLongElifTest =
     """
     if foo then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     elif bar then
-      printfn "good2"
+      Console.WriteLine "good2"
     elif baz then
-      printfn "good3"
+      Console.WriteLine "good3"
     else
-      printfn "good4"
+      Console.WriteLine "good4"
 """
 
   let badLongElifTest =
     """
     if foo then
-      printfn "bad"
+      Console.WriteLine "bad"
     elif bar then
-      printfn "bad2"
-    elif baz then printfn "bad3"
+      Console.WriteLine "bad2"
+    elif baz then Console.WriteLine "bad3"
     else
-      printfn "bad4"
+      Console.WriteLine "bad4"
 """
 
   /// The condition and the branch bodies are separate groups, but only one way
@@ -285,16 +285,16 @@ type TestClass(lookup: Map<int, string,
     """
     if isSomethingRatherLongHere &&
        isAnotherRatherLongCondition &&
-       isYetAnotherLongCondition then printfn "good"
-    else printfn "good2"
+       isYetAnotherLongCondition then Console.WriteLine "good"
+    else Console.WriteLine "good2"
 """
 
   let goodInlineConditionBrokenBranchTest =
     """
     if foo && bar && baz then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "good2"
+      Console.WriteLine "good2"
 """
 
   /// The other way for a list to disagree: the first separator breaks and the
@@ -303,9 +303,9 @@ type TestClass(lookup: Map<int, string,
     """
     if isSomethingRatherLongHere &&
        isAnotherRatherLongCondition && isYetAnotherLongCondition then
-      printfn "bad"
+      Console.WriteLine "bad"
     else
-      printfn "bad2"
+      Console.WriteLine "bad2"
 """
 
   let badCtorParamFirstBreakTest =
@@ -320,16 +320,16 @@ type TestClass(param1: int,
   let goodGuardedCaseTest =
     """
     match value with
-    | n when n > 0 -> printfn "good"
-    | _ -> printfn "good2"
+    | n when n > 0 -> Console.WriteLine "good"
+    | _ -> Console.WriteLine "good2"
 """
 
   let badGuardedCaseTest =
     """
     match value with
-    | n when n > 0 -> printfn "bad"
+    | n when n > 0 -> Console.WriteLine "bad"
     | _ ->
-      printfn "bad2"
+      Console.WriteLine "bad2"
 """
 
   /// An or-pattern spans several lines but carries a single arrow, so it counts
@@ -338,17 +338,17 @@ type TestClass(param1: int,
     """
     match value with
     | 1
-    | 2 -> printfn "good"
-    | _ -> printfn "good2"
+    | 2 -> Console.WriteLine "good"
+    | _ -> Console.WriteLine "good2"
 """
 
   let badOrPatternCaseTest =
     """
     match value with
     | 1
-    | 2 -> printfn "bad"
+    | 2 -> Console.WriteLine "bad"
     | _ ->
-      printfn "bad2"
+      Console.WriteLine "bad2"
 """
 
   /// A single case has nothing to disagree with, yet it still has to sit beside
@@ -356,7 +356,7 @@ type TestClass(param1: int,
   let goodSingleCaseTest =
     """
     match value with
-    | _ -> printfn "good"
+    | _ -> Console.WriteLine "good"
 """
 
   /// An inner match is a group of its own, judged apart from the outer one.
@@ -365,10 +365,10 @@ type TestClass(param1: int,
     match value with
     | 1 ->
       match other with
-      | 2 -> printfn "good"
-      | _ -> printfn "good2"
+      | 2 -> Console.WriteLine "good"
+      | _ -> Console.WriteLine "good2"
     | _ ->
-      printfn "good3"
+      Console.WriteLine "good3"
 """
 
   let badNestedCaseTest =
@@ -376,11 +376,11 @@ type TestClass(param1: int,
     match value with
     | 1 ->
       match other with
-      | 2 -> printfn "bad"
+      | 2 -> Console.WriteLine "bad"
       | _ ->
-        printfn "bad2"
+        Console.WriteLine "bad2"
     | _ ->
-      printfn "bad3"
+      Console.WriteLine "bad3"
 """
 
   /// 'match!' carries the same cases as 'match'.
@@ -389,8 +389,8 @@ type TestClass(param1: int,
     let func () =
       async {
         match! foo () with
-        | 1 -> printfn "good"
-        | _ -> printfn "good2"
+        | 1 -> Console.WriteLine "good"
+        | _ -> Console.WriteLine "good2"
       }
 """
 
@@ -399,9 +399,9 @@ type TestClass(param1: int,
     let func () =
       async {
         match! foo () with
-        | 1 -> printfn "bad"
+        | 1 -> Console.WriteLine "bad"
         | _ ->
-          printfn "bad2"
+          Console.WriteLine "bad2"
       }
 """
 
@@ -465,7 +465,7 @@ type TestClass() =
         foo ()
       with
       | ex ->
-        printfn "a message far too long to be pulled back up beside its arrow"
+        Console.WriteLine "a message too long to be pulled up beside an arrow"
       | ex2 ->
         baz ()
 """
@@ -514,7 +514,7 @@ type TestClass() =
       try
         foo ()
       with ex ->
-        printfn "a message far too long to be pulled back up beside its arrow"
+        Console.WriteLine "a message too long to be pulled up beside an arrow"
 """
 
   let goodTryWithTypedHandlerTest =
@@ -523,7 +523,7 @@ type TestClass() =
       try
         foo ()
       with :? System.IO.IOException as ex ->
-        printfn "a message far too long to be pulled back up beside its arrow"
+        Console.WriteLine "a message too long to be pulled up beside an arrow"
 """
 
   /// 'try' pairs with 'finally' exactly as it does with 'with', and closes up
@@ -539,7 +539,7 @@ type TestClass() =
       try
         foo ()
       finally
-        printfn "a message far too long to be pulled back up beside a keyword"
+        Console.WriteLine "a message too long to be pulled up near a keyword."
 """
 
   let badTryFinallyTest =
@@ -630,9 +630,9 @@ type Record =
     """
     if isSomethingRatherLongHere || isAnotherRatherLongCondition ||
        isYetAnotherLongCondition then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "another message far too long to sit beside its keyword as well"
+      Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   /// Each 'elif' link carries a condition group of its own, and a break in any
@@ -640,12 +640,12 @@ type Record =
   let badElifConditionTest =
     """
     if foo then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     elif isSomethingRatherLongHere && isAnotherRatherLongCondition &&
          isYetAnotherLongCondition then
-      printfn "another message far too long to sit beside its keyword as well"
+      Console.WriteLine "another one, far too long to sit beside its keyword."
     else
-      printfn "a third message also too long to sit beside its keyword here"
+      Console.WriteLine "a third message too long to sit beside its keyword"
 """
 
   /// Four operands with the disagreement in the middle.
@@ -654,9 +654,9 @@ type Record =
     if aLongConditionOne &&
        aLongConditionTwo && aLongConditionThree &&
        aLongConditionFour then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "another message far too long to sit beside its keyword as well"
+      Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   /// An operand may span lines of its own; the outer separators still have to
@@ -666,9 +666,9 @@ type Record =
     if someFunction (aaaaaaaaaa,
                      bbbbbbbbbb) && anotherRatherLongCondition &&
        aThirdRatherLongCondition then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "another message far too long to sit beside its keyword as well"
+      Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   /// Three cases with the disagreement in the middle.
@@ -676,19 +676,19 @@ type Record =
     """
     match value with
     | 1 ->
-      printfn "bad"
-    | 2 -> printfn "bad2"
+      Console.WriteLine "bad"
+    | 2 -> Console.WriteLine "bad2"
     | _ ->
-      printfn "bad3"
+      Console.WriteLine "bad3"
 """
 
   /// A condition that is not an operator chain at all has nothing to compare.
   let goodSingleOperandConditionTest =
     """
     if singleCondition then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "good2"
+      Console.WriteLine "good2"
 """
 
   /// The same shape, with an argument that genuinely will not fit up there.
@@ -881,7 +881,7 @@ type TestClass<'aLongTypeParameterName,
       try
         foo ()
       with ex when ex <> null ->
-        printfn "a message far too long to be pulled back up beside its arrow"
+        Console.WriteLine "a message too long to be pulled up beside an arrow"
 """
 
   let badGuardedHandlerTest =
@@ -908,17 +908,17 @@ type TestClass<'aLongTypeParameterName,
   let badGuardedLambdaCaseTest =
     """
     let func = function
-      | n when n > 0 -> printfn "bad"
+      | n when n > 0 -> Console.WriteLine "bad"
       | _ ->
-        printfn "bad2"
+        Console.WriteLine "bad2"
 """
 
   let goodOrPatternLambdaCaseTest =
     """
     let func = function
       | 1
-      | 2 -> printfn "good"
-      | _ -> printfn "good2"
+      | 2 -> Console.WriteLine "good"
+      | _ -> Console.WriteLine "good2"
 """
 
   /// A 'match' nested inside a 'try' is a group of its own, and so is a 'try'
@@ -928,8 +928,8 @@ type TestClass<'aLongTypeParameterName,
     let func x =
       try
         match x with
-        | 1 -> printfn "good"
-        | _ -> printfn "good2"
+        | 1 -> Console.WriteLine "good"
+        | _ -> Console.WriteLine "good2"
       with e ->
         ()
 """
@@ -938,7 +938,7 @@ type TestClass<'aLongTypeParameterName,
     """
     let func x =
       match x with
-      | 1 -> printfn "bad"
+      | 1 -> Console.WriteLine "bad"
       | _ ->
         try
           foo ()
@@ -960,12 +960,12 @@ type TestClass<'aLongTypeParameterName,
   let badMiddleElifTest =
     """
     if foo then
-      printfn "bad"
-    elif bar then printfn "bad2"
+      Console.WriteLine "bad"
+    elif bar then Console.WriteLine "bad2"
     elif baz then
-      printfn "bad3"
+      Console.WriteLine "bad3"
     else
-      printfn "bad4"
+      Console.WriteLine "bad4"
 """
 
   /// Three type arguments, every separator broken.
@@ -982,8 +982,8 @@ type TestClass(lookup: Map<AnExtremelyLongKeyTypeNameHere,
   let badWideBranchMixedTest =
     """
     if foo then
-      printfn "a message that is much too long to sit beside its keyword here"
-    else printfn "bad2"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
+    else Console.WriteLine "bad2"
 """
 
   /// A body of two statements needs lines of its own, since we write no ';', so
@@ -991,18 +991,18 @@ type TestClass(lookup: Map<AnExtremelyLongKeyTypeNameHere,
   let goodSequentialBranchTest =
     """
     if foo then
-      printfn "good"
-      printfn "good2"
+      Console.WriteLine "good"
+      Console.WriteLine "good2"
     else
-      printfn "good3"
+      Console.WriteLine "good3"
 """
 
   let badSequentialBranchTest =
     """
     if foo then
-      printfn "bad"
-      printfn "bad2"
-    else printfn "bad3"
+      Console.WriteLine "bad"
+      Console.WriteLine "bad2"
+    else Console.WriteLine "bad3"
 """
 
   /// A body that opens with a binding is several lines long for the same
@@ -1021,8 +1021,8 @@ type TestClass(lookup: Map<AnExtremelyLongKeyTypeNameHere,
     """
     match value with
     | 1 ->
-      printfn "a message that is much too long to sit beside its arrow there"
-    | _ -> printfn "bad2"
+      Console.WriteLine "a message that is too long to sit beside its arrow."
+    | _ -> Console.WriteLine "bad2"
 """
 
   /// Too wide to come up, and with no sibling to disagree with, it is left be.
@@ -1030,7 +1030,7 @@ type TestClass(lookup: Map<AnExtremelyLongKeyTypeNameHere,
     """
     match value with
     | _ ->
-      printfn "a message that is much too long to sit beside its arrow there"
+      Console.WriteLine "a message that is too long to sit beside its arrow."
 """
 
   /// A comment in the gap would be swallowed by the join, so the case stays
@@ -1040,9 +1040,9 @@ type TestClass(lookup: Map<AnExtremelyLongKeyTypeNameHere,
     match value with
     | 1 ->
       (* The reason this case is worth a word of its own. *)
-      printfn "good"
+      Console.WriteLine "good"
     | _ ->
-      printfn "good2"
+      Console.WriteLine "good2"
 """
 
   let badCommentedCaseTest =
@@ -1050,8 +1050,8 @@ type TestClass(lookup: Map<AnExtremelyLongKeyTypeNameHere,
     match value with
     | 1 ->
       (* The reason this case is worth a word of its own. *)
-      printfn "bad"
-    | _ -> printfn "bad2"
+      Console.WriteLine "bad"
+    | _ -> Console.WriteLine "bad2"
 """
 
   /// A case body of two statements keeps the whole match broken.
@@ -1059,10 +1059,10 @@ type TestClass(lookup: Map<AnExtremelyLongKeyTypeNameHere,
     """
     match value with
     | 1 ->
-      printfn "good"
-      printfn "good2"
+      Console.WriteLine "good"
+      Console.WriteLine "good2"
     | _ ->
-      printfn "good3"
+      Console.WriteLine "good3"
 """
 
   /// The budget is measured to the column: a body landing on the eightieth
@@ -1070,7 +1070,7 @@ type TestClass(lookup: Map<AnExtremelyLongKeyTypeNameHere,
   let goodBoundaryCaseTest =
     """
     match value with
-    | 1 -> printfn "this message is just wide enough to fit on the last column."
+    | 1 -> Console.WriteLine "this message lands right on the very last column."
     | _ -> ()
 """
 
@@ -1078,7 +1078,7 @@ type TestClass(lookup: Map<AnExtremelyLongKeyTypeNameHere,
     """
     match value with
     | 1 ->
-      printfn "this message is just wide enough to fit on the last column."
+      Console.WriteLine "this message lands right on the very last column."
     | _ -> ()
 """
 
@@ -1088,7 +1088,7 @@ type TestClass(lookup: Map<AnExtremelyLongKeyTypeNameHere,
     """
     match value with
     | 1 ->
-      printfn "this message is a single column too wide to fit on the line."
+      Console.WriteLine "this message is one column too wide for this line."
     | _ ->
       ()
 """
@@ -1133,16 +1133,16 @@ type TestClass(parameterNumberOneIsHere12: int,
   /// settles the chain all the same, and the report lands on it. Its line is
   /// over the budget too, so this one is read off the whole error list.
   let badWideInlineBranchTest =
-    "\n    if foo then printfn " +
+    "\n    if foo then Console.WriteLine " +
     "\"this message is deliberately long enough to run past eighty\"\n" +
     "    else\n" +
-    "      printfn \"bad2\"\n"
+    "      Console.WriteLine \"bad2\"\n"
 
   /// A lone case over the budget has no sibling to break away with, so its
   /// width is left to the line rule and the group says nothing of its own.
   let goodWideInlineSingleCaseTest =
     "\n    match value with\n" +
-    "    | _ -> printfn " +
+    "    | _ -> Console.WriteLine " +
     "\"this message is deliberately long enough to run past eighty!\"\n"
 
   /// A '|' left beside its 'with' is reported, since a barred handler can only
@@ -1187,8 +1187,8 @@ type TestClass(parameterNumberOneIsHere12: int,
   let goodSequentialKeepsBranchesTest =
     """
     if foo then
-      printfn "good"
-      printfn "good2"
+      Console.WriteLine "good"
+      Console.WriteLine "good2"
     else
       ()
 """
@@ -1220,12 +1220,12 @@ type TestClass(parameterNumberOneIsHere12: int,
       match x with
       | 1 ->
 #if DEBUG
-        printfn "good"
+        Console.WriteLine "good"
 #else
-        printfn "good2"
+        Console.WriteLine "good2"
 #endif
       | _ ->
-        printfn "good3"
+        Console.WriteLine "good3"
 """
 
   /// ... and with the group settled that way, the case left inline is the one
@@ -1236,24 +1236,24 @@ type TestClass(parameterNumberOneIsHere12: int,
       match x with
       | 1 ->
 #if DEBUG
-        printfn "bad"
+        Console.WriteLine "bad"
 #else
-        printfn "bad2"
+        Console.WriteLine "bad2"
 #endif
-      | _ -> printfn "bad3"
+      | _ -> Console.WriteLine "bad3"
 """
 
   /// The outer condition fits on one line but an 'elif' further along does not,
   /// and that settles the layout of every branch in the chain.
   let badElifBrokenConditionBranchTest =
     """
-    if foo then printfn "bad"
+    if foo then Console.WriteLine "bad"
     elif isSomethingRatherLongHere &&
          isAnotherRatherLongCondition &&
          isYetAnotherLongCondition then
-      printfn "a message that is much too long to sit beside its keyword here"
+      Console.WriteLine "a message that is too long to sit beside its keyword"
     else
-      printfn "another message far too long to sit beside its keyword as well"
+      Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   /// However much room the line has left, a '|' never comes up to join the

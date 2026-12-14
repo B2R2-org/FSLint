@@ -78,66 +78,66 @@ type IfThenElseTests() =
 
   let goodElseExprExistTest =
     """
-    if foo then printfn "good" else printfn "good2"
+    if foo then Console.WriteLine "good" else Console.WriteLine "good2"
 """
 
   let badElseExprExistTest =
     """
-    if foo then printfn "bad"
+    if foo then Console.WriteLine "bad"
 """
 
   let goodElseExprExistTest2 =
     """
-    if foo then printfn "good"
-    elif bar then printfn "good2"
-    else printfn "good3"
+    if foo then Console.WriteLine "good"
+    elif bar then Console.WriteLine "good2"
+    else Console.WriteLine "good3"
 """
 
   let badElseExprExistTest2 =
     """
-    if foo then printfn "bad"
-    elif bar then printfn "bad2"
+    if foo then Console.WriteLine "bad"
+    elif bar then Console.WriteLine "bad2"
 """
 
   let goodKeywordSpacingTest =
     """
-    if foo then printfn "good"
-    elif bar then printfn "good2"
-    else printfn "good3"
+    if foo then Console.WriteLine "good"
+    elif bar then Console.WriteLine "good2"
+    else Console.WriteLine "good3"
 """
 
   let badKeywordSpacingTest =
     """
-    if foo then printfn "good"
-    elif  bar then printfn "good2"
-    else printfn "good3"
+    if foo then Console.WriteLine "good"
+    elif  bar then Console.WriteLine "good2"
+    else Console.WriteLine "good3"
 """
 
   let badKeywordSpacingTest2 =
     """
-    if foo  then printfn "good"
-    elif bar then printfn "good2"
-    else printfn "good3"
+    if foo  then Console.WriteLine "good"
+    elif bar then Console.WriteLine "good2"
+    else Console.WriteLine "good3"
 """
 
   let badKeywordSpacingTest3 =
     """
-    if foo then printfn "good"
-    elif  bar then printfn "good2"
-    else  printfn "good3"
+    if foo then Console.WriteLine "good"
+    elif  bar then Console.WriteLine "good2"
+    else  Console.WriteLine "good3"
 """
 
   let goodInlineElifChainTest =
     """
 let fn v =
-  printfn "checking"
+  Console.WriteLine "checking"
   if v = 0L then 1us elif v = 1L then 2us else 3us
 """
 
   let goodInlineIfElseTest =
     """
 let fn v =
-  printfn "checking"
+  Console.WriteLine "checking"
   if v = 0L then 1us else 2us
 """
 
@@ -166,36 +166,36 @@ let fn v =
   let badInlineNoElseTest =
     """
 let fn v =
-  printfn "checking"
-  if v = 0L then printfn "zero"
+  Console.WriteLine "checking"
+  if v = 0L then Console.WriteLine "zero"
 """
 
   let badInlineElifNoElseTest =
     """
 let fn v =
-  printfn "checking"
-  if v = 0L then printfn "zero" elif v = 1L then printfn "one"
+  Console.WriteLine "checking"
+  if v = 0L then Console.WriteLine "0" elif v = 1L then Console.WriteLine "1"
 """
 
   /// Keyword spacing is still judged once the chain sits on one line.
   let badInlineElseSpacingTest =
     """
 let fn v =
-  printfn "checking"
+  Console.WriteLine "checking"
   if v = 0L then 1us elif v = 1L then 2us else  3us
 """
 
   let badInlineElifSpacingTest =
     """
 let fn v =
-  printfn "checking"
+  Console.WriteLine "checking"
   if v = 0L then 1us elif  v = 1L then 2us else 3us
 """
 
   let badInlineThenSpacingTest =
     """
 let fn v =
-  printfn "checking"
+  Console.WriteLine "checking"
   if v = 0L then 1us elif v = 1L then  2us else 3us
 """
 
@@ -292,9 +292,9 @@ let changeToAliasOfLDM bin =
 let fn () =
   if isSomethingRatherLongHere
     && (isAnotherLongCondition || isYetAnotherLongCondition) then
-    printfn "a message that is much too long to sit beside its keyword here"
+    Console.WriteLine "a message that is too long to sit beside its keyword"
   else
-    printfn "another message far too long to sit beside its keyword as well"
+    Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   /// The whole condition is one parenthesised group whose operands disagree.
@@ -307,9 +307,9 @@ let fn () =
   if (isSomethingRatherLongHere
       || isAnotherLongCondition
       || isYetAnotherLongCondition) then
-    printfn "a message that is much too long to sit beside its keyword here"
+    Console.WriteLine "a message that is too long to sit beside its keyword"
   else
-    printfn "another message far too long to sit beside its keyword as well"
+    Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   let goodBareChainConditionTest =
@@ -318,9 +318,9 @@ let fn () =
   if isSomethingRatherLongHere
     || isAnotherLongCondition
     || isYetAnotherLongCondition then
-    printfn "a message that is much too long to sit beside its keyword here"
+    Console.WriteLine "a message that is too long to sit beside its keyword"
   else
-    printfn "another message far too long to sit beside its keyword as well"
+    Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   let badWholeParenGroupTest =
@@ -329,9 +329,9 @@ let fn () =
   if (isSomethingRatherLongHere || isAnotherLongCondition
       || isYetAnotherLongCondition || isTheFourthLongCondition
       && isTheFifthLongCondition) then
-    printfn "a message that is much too long to sit beside its keyword here"
+    Console.WriteLine "a message that is too long to sit beside its keyword"
   else
-    printfn "another message far too long to sit beside its keyword as well"
+    Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   /// A nested group whose operands disagree, though the outer chain agrees.
@@ -341,9 +341,9 @@ let fn () =
   if isSomethingRatherLongHere
     && (isAnotherLongCondition || isYetAnotherLongCondition
         || isTheFourthLongCondition) then
-    printfn "a message that is much too long to sit beside its keyword here"
+    Console.WriteLine "a message that is too long to sit beside its keyword"
   else
-    printfn "another message far too long to sit beside its keyword as well"
+    Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   /// Breaking at every one of its gaps is no answer either: the group still
@@ -355,9 +355,9 @@ let fn () =
     && (isAnotherLongCondition ||
         isYetAnotherLongCondition ||
         isTheFourthLongCondition) then
-    printfn "a message that is much too long to sit beside its keyword here"
+    Console.WriteLine "a message that is too long to sit beside its keyword"
   else
-    printfn "another message far too long to sit beside its keyword as well"
+    Console.WriteLine "another one, far too long to sit beside its keyword."
 """
 
   /// One body too wide to sit beside its keyword settles the whole chain on

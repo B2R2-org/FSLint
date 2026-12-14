@@ -71,11 +71,11 @@ type Class() =
     """
 type Class() =
   member _.A() =
-    printfn "a"
+    Console.WriteLine "a"
     42
 
   member _.B() =
-    printfn "b"
+    Console.WriteLine "b"
     42
 """
 
@@ -83,12 +83,12 @@ type Class() =
     """
 type Class() =
   member _.A() =
-    printfn "a"
+    Console.WriteLine "a"
     42
 
 
   member _.B() =
-    printfn "b"
+    Console.WriteLine "b"
     42
 """
 

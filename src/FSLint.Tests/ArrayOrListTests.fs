@@ -444,3 +444,13 @@ let bad = [
     lint BracketCommentRunSamples.goodArrayFrontRunTest
     lintAssertMsg "Use single whitespace between bracket and element"
       BracketCommentRunSamples.badFrontRunTest
+
+  /// A literal of one element a row holds its elements in a chain as long as
+  /// itself. A table the length of B2R2's runs to thousands of rows, and it is
+  /// read without running out of stack.
+  [<TestMethod>]
+  member _.``[ArrayOrList] Long Literal Test``() =
+    "\nlet xs =\n  [|\n"
+    + String.replicate 20000 "    \"a\"\n"
+    + "  |]\n"
+    |> lint

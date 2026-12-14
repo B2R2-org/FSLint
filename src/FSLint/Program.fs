@@ -753,6 +753,8 @@ let checkWithAST (src: ISourceText) = function
                                              trivia = codeTrivia)) ->
     try
       setTrivia (src.GetLineCount()) codeTrivia
+      NativeAotConvention.checkStructToString src modules
+      NativeAotConvention.checkPrintf src modules
       modules
       |> List.iter (fun m ->
         let SynModuleOrNamespace(longId = lid

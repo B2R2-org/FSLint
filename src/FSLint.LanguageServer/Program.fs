@@ -29,7 +29,7 @@ type LspServer(rpc: JsonRpc) =
       { Start = { Line = finalStartLine; Character = finalStartChar }
         End = { Line = finalEndLine; Character = finalEndChar } }
     with ex ->
-      eprintfn "[RANGE] ERROR converting range: %s" ex.Message
+      Console.Error.WriteLine $"[RANGE] ERROR converting range: {ex.Message}"
       { Start = { Line = 0; Character = 0 }
         End = { Line = 0; Character = 1 } }
 
@@ -37,7 +37,7 @@ type LspServer(rpc: JsonRpc) =
     try
       let range = toLspRange error.Range
       if range.Start.Line < 0 || range.End.Line < 0 then
-        eprintfn "[DIAG] Invalid range for: %s" error.Message
+        Console.Error.WriteLine $"[DIAG] Invalid range for: {error.Message}"
         None
       else
         Some { Range = range
@@ -45,17 +45,16 @@ type LspServer(rpc: JsonRpc) =
                Source = "FSLint"
                Message = error.Message }
     with ex ->
-      eprintfn "[DIAG] ERROR creating diagnostic: %s - %s"
-        error.Message
-        ex.Message
+      $"[DIAG] ERROR creating diagnostic: {error.Message} - {ex.Message}"
+      |> Console.Error.WriteLine
       None
 
   /// The URI a diagnostic is published under. A rooted path already opens
   /// with a separator, so it takes two slashes rather than three.
   let uriOf (path: string) =
     let normalized = path.Replace("\\", "/")
-    if normalized[0] = '/' then sprintf "file://%s" normalized
-    else sprintf "file:///%s" normalized
+    if normalized[0] = '/' then $"file://{normalized}"
+    else $"file:///{normalized}"
 
   /// A file written with CRLF is reported on its first row. Three places ask
   /// for this and none of them varies it.
@@ -99,7 +98,7 @@ type LspServer(rpc: JsonRpc) =
         | _ ->
           ()
       with :? LintException as ex ->
-        eprintfn "[LINT] LintException: %s" ex.Message
+        Console.Error.WriteLine $"[LINT] LintException: {ex.Message}"
       setCurrentLintContext None
       let diagnostics =
         context.Errors
@@ -108,7 +107,7 @@ type LspServer(rpc: JsonRpc) =
         |> Array.ofList
       diagnostics
     with ex ->
-      eprintfn "[LINT] ERROR: %s" ex.Message
+      Console.Error.WriteLine $"[LINT] ERROR: {ex.Message}"
       [||]
 
   let lintFile (filePath: string): LspDiagnostic[] =
@@ -117,11 +116,16 @@ type LspServer(rpc: JsonRpc) =
         let content = File.ReadAllText(filePath)
         lintDocument (uriOf filePath) content
       else
-        eprintfn "[LINT] File not found: %s" filePath
+        Console.Error.WriteLine $"[LINT] File not found: {filePath}"
         [||]
     with ex ->
-      eprintfn "[LINT] Error reading file %s: %s" filePath ex.Message
+      $"[LINT] Error reading file {filePath}: {ex.Message}"
+      |> Console.Error.WriteLine
       [||]
+
+  let warnFiltered (count: int) =
+    $"[LSP] WARNING: Filtered {count} invalid diagnostics"
+    |> Console.Error.WriteLine
 
   let publishDiagnostics (uri: string) (diagnostics: LspDiagnostic[]) =
     try
@@ -142,8 +146,7 @@ type LspServer(rpc: JsonRpc) =
         diags |> Array.minBy (fun d -> d.Range.Start.Character)
       )
       if validDiagnostics.Length < diagnostics.Length then
-        eprintfn "[LSP] WARNING: Filtered %d invalid diagnostics"
-          (diagnostics.Length - validDiagnostics.Length)
+        warnFiltered (diagnostics.Length - validDiagnostics.Length)
       else
         ()
       let diagnosticsArray = JArray()
@@ -168,8 +171,9 @@ type LspServer(rpc: JsonRpc) =
       rpc.NotifyWithParameterObjectAsync("textDocument/publishDiagnostics",
                                          payload)
     with ex ->
-      eprintfn "[LSP] ERROR publishing diagnostics: %s" ex.Message
-      eprintfn "[LSP] STACK: %s" ex.StackTrace
+      $"[LSP] ERROR publishing diagnostics: {ex.Message}"
+      |> Console.Error.WriteLine
+      Console.Error.WriteLine $"[LSP] STACK: {ex.StackTrace}"
       Task.FromResult(())
 
   /// Every F# source under the root, less what is built rather than written.
@@ -204,7 +208,8 @@ type LspServer(rpc: JsonRpc) =
                     |> Async.AwaitTask
                 return Ok file
               with ex ->
-                eprintfn "[SCAN] ERROR processing %s: %s" file ex.Message
+                $"[SCAN] ERROR processing {file}: {ex.Message}"
+                |> Console.Error.WriteLine
                 return Error(file, ex.Message)
             })
           |> Async.Parallel
@@ -224,7 +229,8 @@ type LspServer(rpc: JsonRpc) =
           else
             ()
         with ex ->
-          eprintfn "[SCAN] ERROR checking CRLF in %s: %s" file ex.Message
+          $"[SCAN] ERROR checking CRLF in {file}: {ex.Message}"
+          |> Console.Error.WriteLine
     }
 
   /// True when the URI names a project or solution rather than a source. A
@@ -247,18 +253,19 @@ type LspServer(rpc: JsonRpc) =
     async {
       match workspaceRoot with
       | None ->
-        eprintfn "[SCAN] ERROR: No workspace root set"
+        Console.Error.WriteLine "[SCAN] ERROR: No workspace root set"
       | Some root ->
         try
           if not (Directory.Exists root) then
-            eprintfn "[SCAN] ERROR: Directory does not exist: %s" root
+            $"[SCAN] ERROR: Directory does not exist: {root}"
+            |> Console.Error.WriteLine
           else
             do! sourceFiles root |> lintInBatches
             do! projectFiles root |> checkLineEndings
-            eprintfn "[SCAN] Completed workspace scan"
+            Console.Error.WriteLine "[SCAN] Completed workspace scan"
         with ex ->
-          eprintfn "[SCAN] FATAL ERROR: %s" ex.Message
-          eprintfn "[SCAN] STACK: %s" ex.StackTrace
+          Console.Error.WriteLine $"[SCAN] FATAL ERROR: {ex.Message}"
+          Console.Error.WriteLine $"[SCAN] STACK: {ex.StackTrace}"
     }
 
   let startEditorConfigWatcher (rootPath: string) =
@@ -274,13 +281,14 @@ type LspServer(rpc: JsonRpc) =
       watcher.Changed.Add(reloadConfig)
       watcher.Created.Add(reloadConfig)
       watcher.Deleted.Add(fun _ ->
-        eprintfn "[EditorConfig] File deleted, using defaults"
+        Console.Error.WriteLine "[EditorConfig] File deleted, using defaults"
         editorConfig <- Configuration.defaultSettings
       )
       watcher.EnableRaisingEvents <- true
       editorConfigWatcher <- Some watcher
     with ex ->
-      eprintfn "[EditorConfig] Failed to start watcher: %s" ex.Message
+      $"[EditorConfig] Failed to start watcher: {ex.Message}"
+      |> Console.Error.WriteLine
 
   let stopEditorConfigWatcher () =
     match editorConfigWatcher with
@@ -294,7 +302,7 @@ type LspServer(rpc: JsonRpc) =
   let openWorkspace path =
     workspaceRoot <- Some path
     editorConfig <- Configuration.getSettings path
-    eprintfn "[LSP] EditorConfig loaded"
+    Console.Error.WriteLine "[LSP] EditorConfig loaded"
     startEditorConfigWatcher path
 
   /// The local path a `rootUri` names.
@@ -306,7 +314,8 @@ type LspServer(rpc: JsonRpc) =
     try
       Uri(Uri.UnescapeDataString uriStr).LocalPath
     with ex ->
-      eprintfn "[LSP] ERROR parsing URI: %s - %s" uriStr ex.Message
+      $"[LSP] ERROR parsing URI: {uriStr} - {ex.Message}"
+      |> Console.Error.WriteLine
       let path =
         if uriStr.StartsWith "file:///" then
           let decoded = Uri.UnescapeDataString(uriStr.Substring 8)
@@ -317,7 +326,7 @@ type LspServer(rpc: JsonRpc) =
           Uri.UnescapeDataString(uriStr.Substring 7).Replace("/", "\\")
         else
           Uri.UnescapeDataString uriStr
-      eprintfn "[LSP] Workspace root (fallback): %s" path
+      Console.Error.WriteLine $"[LSP] Workspace root (fallback): {path}"
       path
 
   /// What the server tells the client it can do.
@@ -338,7 +347,7 @@ type LspServer(rpc: JsonRpc) =
   member _.Initialize(p: JToken) =
     match p["rootUri"] with
     | null ->
-      eprintfn "[LSP] WARNING: No rootUri"
+      Console.Error.WriteLine "[LSP] WARNING: No rootUri"
       editorConfig <- Configuration.defaultSettings
     | rootUri ->
       openWorkspace (pathOfRootUri (rootUri.ToString()))
@@ -346,7 +355,7 @@ type LspServer(rpc: JsonRpc) =
     | Some value ->
       strictMode <- value
       isStrict <- value
-      eprintfn "[LSP] Strict mode: %b" value
+      Console.Error.WriteLine $"[LSP] Strict mode: {value}"
     | None ->
       ()
     JObject(JProperty("capabilities", capabilities ()),
@@ -357,9 +366,9 @@ type LspServer(rpc: JsonRpc) =
     task {
       match workspaceRoot with
       | None ->
-        eprintfn "[LSP] WARNING: Cannot scan - no workspace root"
+        Console.Error.WriteLine "[LSP] WARNING: Cannot scan - no workspace root"
       | Some _ ->
-        eprintfn "[LSP] Triggering workspace scan..."
+        Console.Error.WriteLine "[LSP] Triggering workspace scan..."
         hasScannedWorkspace <- true
         scanWorkspace () |> Async.Start
       ()
@@ -377,12 +386,13 @@ type LspServer(rpc: JsonRpc) =
         | Some value when value <> strictMode ->
           strictMode <- value
           isStrict <- value
-          eprintfn "[LSP] Strict mode changed to: %b" value
+          Console.Error.WriteLine $"[LSP] Strict mode changed to: {value}"
           scanWorkspace () |> Async.Start
         | _ ->
           ()
       with ex ->
-        eprintfn "[LSP] ERROR in didChangeConfiguration: %s" ex.Message
+        $"[LSP] ERROR in didChangeConfiguration: {ex.Message}"
+        |> Console.Error.WriteLine
     } :> Task
 
   [<JsonRpcMethod("textDocument/didOpen")>]
@@ -390,13 +400,14 @@ type LspServer(rpc: JsonRpc) =
     async {
       try
         if not hasScannedWorkspace && workspaceRoot.IsSome then
-          eprintfn "[LSP] WARNING: Initialized didn't scan, scanning now"
+          "[LSP] WARNING: Initialized didn't scan, scanning now"
+          |> Console.Error.WriteLine
           hasScannedWorkspace <- true
           do! scanWorkspace ()
         else
           ()
       with ex ->
-        eprintfn "[LSP] ERROR in didOpen: %s" ex.Message
+        Console.Error.WriteLine $"[LSP] ERROR in didOpen: {ex.Message}"
     } |> Async.StartAsTask :> Task
 
   [<JsonRpcMethod("textDocument/didSave")>]
@@ -411,7 +422,8 @@ type LspServer(rpc: JsonRpc) =
             try
               do! publishLineEndings uri (File.ReadAllText(Uri(uri).LocalPath))
             with ex ->
-              eprintfn "[LSP] ERROR reading file in didSave: %s" ex.Message
+              $"[LSP] ERROR reading file in didSave: {ex.Message}"
+              |> Console.Error.WriteLine
           | text ->
             do! publishLineEndings uri (text.ToString())
         else
@@ -422,7 +434,7 @@ type LspServer(rpc: JsonRpc) =
             let diagnostics = lintDocument uri (text.ToString())
             do! publishDiagnostics uri diagnostics |> Async.AwaitTask
       with ex ->
-        eprintfn "[LSP] ERROR in didSave: %s" ex.Message
+        Console.Error.WriteLine $"[LSP] ERROR in didSave: {ex.Message}"
     } |> Async.StartAsTask :> Task
 
   [<JsonRpcMethod("textDocument/didClose")>]
@@ -430,13 +442,13 @@ type LspServer(rpc: JsonRpc) =
 
   [<JsonRpcMethod("shutdown")>]
   member _.Shutdown() =
-    task { eprintfn "[LSP] Shutdown requested"
+    task { Console.Error.WriteLine "[LSP] Shutdown requested"
            stopEditorConfigWatcher ()
            () }
 
   [<JsonRpcMethod("exit")>]
   member _.Exit() =
-    eprintfn "[LSP] Exit"
+    Console.Error.WriteLine "[LSP] Exit"
     stopEditorConfigWatcher ()
     Environment.Exit(0)
 
@@ -444,9 +456,9 @@ type LspServer(rpc: JsonRpc) =
 let main _ =
   Diagnostics.Trace.Listeners.Clear()
   try
-    eprintfn "========================================="
-    eprintfn "FSLint Language Server Starting"
-    eprintfn "========================================="
+    Console.Error.WriteLine "========================================="
+    Console.Error.WriteLine "FSLint Language Server Starting"
+    Console.Error.WriteLine "========================================="
     let stdin = Console.OpenStandardInput()
     let stdout = Console.OpenStandardOutput()
     Console.SetOut(Console.Error)
@@ -456,11 +468,11 @@ let main _ =
     let server = LspServer(rpc)
     rpc.AddLocalRpcTarget(server)
     rpc.StartListening()
-    eprintfn "[LSP] Server listening..."
+    Console.Error.WriteLine "[LSP] Server listening..."
     rpc.Completion.Wait()
-    eprintfn "[LSP] Server stopped"
+    Console.Error.WriteLine "[LSP] Server stopped"
     0
   with ex ->
-    eprintfn "FATAL ERROR: %s" ex.Message
-    eprintfn "STACK TRACE: %s" ex.StackTrace
+    Console.Error.WriteLine $"FATAL ERROR: {ex.Message}"
+    Console.Error.WriteLine $"STACK TRACE: {ex.StackTrace}"
     1

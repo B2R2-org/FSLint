@@ -33,7 +33,7 @@ type NegationSimplificationTests() =
   member _.``[NegationSimplification] Error - in if expression``() =
     "let f x =\n" +
     "  if not (x > 0) then\n" +
-    "    printfn \"negative\"\n"
+    "    Console.WriteLine \"negative\"\n"
     |> lintAssert
 
   [<TestMethod>]

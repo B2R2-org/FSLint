@@ -60,13 +60,15 @@ let private dollarCount (src: ISourceText) (range: range) =
   |> Seq.filter (fun c -> c = '$')
   |> Seq.length
 
-/// Where a run of '%' ends in a specifier, and the specifier as written. With
-/// one '$', '%%' is an escape, so an odd run ends in one. With more, a run of
-/// exactly as many '%' as '$' is one, and a shorter run is text.
+/// Where a run of '%' ends in a specifier, and the specifier as written, as
+/// the compiler reads it. With one '$', '%%' is an escape, so an odd run ends
+/// in one. With N '$', a run shorter than N is text, and a longer one ends in
+/// a specifier of the last N, the '%' before them being text; a run of 2N or
+/// more does not compile.
 let private specifierStart dollars (found: Match) =
   let run = found.Groups[1].Length
   if dollars = 1 && run % 2 = 1 then Some(found.Index + run - 1)
-  elif dollars > 1 && run = dollars then Some found.Index
+  elif dollars > 1 && run >= dollars then Some(found.Index + run - dollars)
   else None
 
 /// The text of a string part on the row its hole opens on, up to the braces.

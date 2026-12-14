@@ -241,11 +241,20 @@ let make m =
   let badTripleDollarSpecifierTest =
     "\nlet show n = $$$\"\"\"%%%x{{{n}}}\"\"\"\n"
 
-  /// A '%' short of the '$' count is text, and so is a single brace.
+  /// Past the '$' count, the leading '%' are text and the last ones make the
+  /// specifier: `$$"""%%%x{{n}}"""` prints "%ff" for 255.
+  let badLongRunTest =
+    "\nlet show n = $$\"\"\"%%%x{{n}}\"\"\"\n"
+
+  let badLongestRunTest =
+    "\nlet show n = $$$\"\"\"%%%%%x{{{n}}}\"\"\"\n"
+
+  /// A run short of the '$' count is text, and so is a single brace.
   let goodExtendedTest =
     "\nlet show n =\n"
     + "  [ $$\"\"\"%x{{n}}\"\"\"\n"
     + "    $$\"\"\"%%d{{n}}\"\"\"\n"
+    + "    $$$\"\"\"%%x{{{n}}}\"\"\"\n"
     + "    $$\"\"\"{n} 100% {{n}}\"\"\" ]\n"
 
   let badHoleOnNextLineTest =
@@ -346,6 +355,8 @@ let show n = String.Format("{0}", n)
   member _.``[NativeAot] Specifier Is Found Whatever Opens The Hole``() =
     assertOne (specifierMsg "%%08x") 2 23 badExtendedSpecifierTest
     assertOne (specifierMsg "%%%x") 2 19 badTripleDollarSpecifierTest
+    assertOne (specifierMsg "%%x") 2 19 badLongRunTest
+    assertOne (specifierMsg "%%%x") 2 21 badLongestRunTest
     assertOne (specifierMsg "%x") 3 6 badHoleOnNextLineTest
     assertOne (specifierMsg "%x") 2 15 badCommentInHoleTest
     assertNone goodExtendedTest

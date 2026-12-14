@@ -271,6 +271,15 @@ let show n = $"%x{(* c *) n}"
 let names = [ nameof sprintf; nameof (printfn) ]
 """
 
+  /// A literal of one element a row nests as deep as it has rows, as B2R2's
+  /// instruction tables do. The walk reaches its last element all the same.
+  let deepRows = 20000
+
+  let badDeepArrayTest =
+    "\nlet xs =\n  [|\n"
+    + String.replicate deepRows "    \"a\"\n"
+    + "    sprintf \"%d\" 1\n  |]\n"
+
   let goodInterpolationTest =
     """
 let show name addr count n =
@@ -367,6 +376,10 @@ let show n = String.Format("{0}", n)
     assertNone goodFailwithTest
     assertNone goodStringFormatTest
     assertNone goodNameofTest
+
+  [<TestMethod>]
+  member _.``[NativeAot] Walk Survives A Deeply Nested Literal``() =
+    assertOne (printfMsg "sprintf") (deepRows + 4) 4 badDeepArrayTest
 
   /// Both rules hold outside strict mode too. `isStrict` is shared by every
   /// test, so this one runs apart from the parallel ones.

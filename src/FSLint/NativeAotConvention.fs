@@ -4,6 +4,7 @@
 module B2R2.FSLint.NativeAotConvention
 
 open System
+open System.Collections.Generic
 open System.Text.RegularExpressions
 open FSharp.Compiler.Text
 open FSharp.Compiler.Syntax
@@ -260,17 +261,7 @@ let private structuredChildren = function
     | Some child -> [ child ]
     | None -> severalChildren expr
 
-/// Every expression under this one, the rules above it walking only some of
-/// them: a name of the printf family is reported wherever it stands.
-let rec private checkPrintfIn src expr =
-  match expr with
-  | SynExpr.App(funcExpr = SynExpr.Ident id) when id.idText = "nameof" ->
-    () (* settled at compile time: what it names is not used *)
-  | _ ->
-    checkNode src expr
-    for child in structuredChildren expr do checkPrintfIn src child
-
-and private checkNode src = function
+let private checkNode src = function
   | SynExpr.Ident id ->
     checkIdent src id
   | SynExpr.LongIdent(longDotId = lid) ->
@@ -279,6 +270,21 @@ and private checkNode src = function
     checkSpecifiers src range parts
   | _ ->
     ()
+
+/// Every expression under this one, the rules above it walking only some of
+/// them: a name of the printf family is reported wherever it stands. The walk
+/// keeps its own stack rather than the call stack: a literal of one element a
+/// row nests as deep as it has rows, and B2R2's tables run to thousands.
+let private checkPrintfIn src root =
+  let pending = Stack<SynExpr>()
+  pending.Push root
+  while pending.Count > 0 do
+    match pending.Pop() with
+    | SynExpr.App(funcExpr = SynExpr.Ident id) when id.idText = "nameof" ->
+      () (* settled at compile time: what it names is not used *)
+    | expr ->
+      checkNode src expr
+      for child in List.rev (structuredChildren expr) do pending.Push child
 
 let rec private declExprs = function
   | SynModuleDecl.Let(bindings = bindings) ->

@@ -2,6 +2,18 @@
 
 All notable changes to the FSLint extension.
 
+## 1.3.0
+
+- Add Native AOT rules to strict mode. Report a printf-family function
+  (`sprintf`, `printfn`, `failwithf` and the rest) wherever it stands, and a
+  format specifier before an interpolation hole other than a bare `%s` or `%d`,
+  as in `$"%08x{addr}"`. Both go through FSharp.Core's printf, which Native AOT
+  cannot fully support.
+- Report a struct record or union that does not override `ToString` in strict
+  mode. The `ToString` F# generates formats the value with printf `%+A`, which
+  throws under Native AOT for a value type.
+- Fixed a stack overflow on a list or array literal of several thousand rows.
+
 ## 1.2.4
 
 - Move to .NET 11. The command-line tool, the language server and both

@@ -17,11 +17,16 @@ let rec private collectElemAndOptionalSeparatorRanges acc = function
 /// The elements of a literal, without the separators between them. A literal
 /// written over several lines holds its elements in a chain of sequential
 /// expressions, one link per element.
-let rec private collectElementRanges = function
-  | SynExpr.Sequential(expr1 = expr1; expr2 = expr2) ->
-    (expr1: SynExpr).Range :: collectElementRanges expr2
-  | expr ->
-    [ (expr: SynExpr).Range ]
+///
+/// The chain is as long as the literal, so it is followed in a loop rather
+/// than down the call stack.
+let private collectElementRanges expr =
+  let rec loop acc = function
+    | SynExpr.Sequential(expr1 = expr1; expr2 = expr2) ->
+      loop ((expr1: SynExpr).Range :: acc) expr2
+    | expr ->
+      List.rev ((expr: SynExpr).Range :: acc)
+  loop [] expr
 
 /// Checks proper spacing after semicolons between list/array elements.
 /// Ensures exactly one space after each semicolon (e.g., "1; 2; 3").

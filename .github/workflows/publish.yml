@@ -181,6 +181,12 @@ jobs:
             Write-Error "VsixPublisher not found: $publisher"
             exit 1
           }
+          # Its config redirects System.Runtime.CompilerServices.Unsafe to
+          # 6.0.1.0, kept in lib, but probes lib\vsixpublisher first, which
+          # holds 6.0.0.0: the mismatch crashes it and fails the step.
+          $stale = Join-Path (Split-Path $publisher) `
+            "lib/vsixpublisher/System.Runtime.CompilerServices.Unsafe.dll"
+          Remove-Item $stale -ErrorAction SilentlyContinue
           & $publisher publish `
             -personalAccessToken $env:AZURE_TOKEN `
             -payload extension/vs/bin/Release/FSLint.VisualStudio.vsix `

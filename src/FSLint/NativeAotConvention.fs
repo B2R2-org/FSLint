@@ -83,22 +83,30 @@ let private textBeforeHole (src: ISourceText) dollars (part: range) =
   then Some(first, line.Substring(first, braces - first))
   else None
 
-/// A specifier written before a hole sends the whole string through printf.
-/// Only a bare '%s' or '%d' is formatted without it.
+/// The specifier ending the text before a hole, when it sends the string
+/// through printf: where it starts in the text, and the specifier as written.
+/// Only a bare '%s' or '%d' is formatted without printf.
+let printfSpecifier dollars (text: string) =
+  let found = trailingSpecifier.Match text
+  let letter = found.Groups[2].Value
+  match specifierStart dollars found with
+  | Some start when found.Success && letter <> "s" && letter <> "d" ->
+    Some(start, text.Substring start)
+  | _ ->
+    None
+
 let private checkTextBeforeHole src dollars (part: range) =
   match textBeforeHole src dollars part with
   | Some(first, text) ->
-    let found = trailingSpecifier.Match text
-    let letter = found.Groups[2].Value
-    match specifierStart dollars found with
-    | Some start when found.Success && letter <> "s" && letter <> "d" ->
+    match printfSpecifier dollars text with
+    | Some(start, spec) ->
       let line = part.EndLine
       let range =
         Range.mkRange part.FileName
           (Position.mkPos line (first + start))
           (Position.mkPos line (first + text.Length))
-      specifierMessage (text.Substring start) |> reportWarn src range
-    | _ ->
+      specifierMessage spec |> reportWarn src range
+    | None ->
       ()
   | None ->
     ()
@@ -307,9 +315,13 @@ let rec private declExprs = function
 
 /// Reports printf wherever the file uses it: a printf function, or a printf
 /// specifier in an interpolated string.
+/// Native AOT rules are a project's choice, so they hold in strict mode only.
 let checkPrintf src (modules: SynModuleOrNamespace list) =
-  for SynModuleOrNamespace(decls = decls) in modules do
-    for expr in List.collect declExprs decls do checkPrintfIn src expr
+  if isStrict then
+    for SynModuleOrNamespace(decls = decls) in modules do
+      for expr in List.collect declExprs decls do checkPrintfIn src expr
+  else
+    ()
 
 let rec private typeDefnsOf decls =
   decls
@@ -371,10 +383,13 @@ let private bareStructName extended (SynTypeDefn(typeInfo = info
 /// '%+A', which throws under Native AOT for a value type. One that overrides
 /// ToString, itself or in an intrinsic extension in the same file, is safe.
 let checkStructToString src (modules: SynModuleOrNamespace list) =
-  let typeDefns =
-    modules
-    |> List.collect (fun (SynModuleOrNamespace(decls = decls)) ->
-      typeDefnsOf decls)
-  let extended = extendedWithToString typeDefns
-  for id in List.choose (bareStructName extended) typeDefns do
-    structMessage id.idText |> reportWarn src id.idRange
+  if isStrict then
+    let typeDefns =
+      modules
+      |> List.collect (fun (SynModuleOrNamespace(decls = decls)) ->
+        typeDefnsOf decls)
+    let extended = extendedWithToString typeDefns
+    for id in List.choose (bareStructName extended) typeDefns do
+      structMessage id.idText |> reportWarn src id.idRange
+  else
+    ()

@@ -24,8 +24,9 @@ let lintAssertMsg (expected: string) context =
   | LintException msg -> StringAssert.Contains(msg, expected)
   | _ -> Assert.Fail "Expected LintException"
 
-let lintErrors (source: string) =
-  isStrict <- true
+/// The reports on the source, strict or not, rather than the first of them.
+let lintErrorsAs strict (source: string) =
+  isStrict <- strict
   let context =
     { Errors = []
       Source = SourceText.ofString source
@@ -33,3 +34,5 @@ let lintErrors (source: string) =
       EditorConfig = Configuration.defaultSettings }
   linterForFsWithContext(Some context).Lint(FakeFsPath, source)
   List.rev context.Errors
+
+let lintErrors source = lintErrorsAs true source

@@ -3,8 +3,9 @@ namespace B2R2.FSLint.Tests
 open Microsoft.VisualStudio.TestTools.UnitTesting
 open B2R2.FSLint
 
-[<TestClass>]
-type NativeAotTests() =
+/// What the Native AOT tests check the linter's reports with.
+[<AutoOpen>]
+module NativeAotAsserts =
 
   /// True for a report of the Native AOT rules. The specifier report does not
   /// name Native AOT, so it is told apart by its own opening words.
@@ -13,9 +14,11 @@ type NativeAotTests() =
 
   /// What the Native AOT rules said of the source, leaving out whatever the
   /// other rules found in it.
-  let aotErrors source =
-    lintErrors source
+  let aotErrorsAs strict source =
+    lintErrorsAs strict source
     |> List.filter (fun (e: LintError) -> isAotReport e.Message)
+
+  let aotErrors source = aotErrorsAs true source
 
   let assertOne (expected: string) (line: int) (column: int) source =
     match aotErrors source with
@@ -43,6 +46,9 @@ type NativeAotTests() =
   let specifierMsg spec =
     $"Format specifier '{spec}' in an interpolated string goes through "
     + "printf; use a .NET format in the hole instead, such as {addr:x}."
+
+[<TestClass>]
+type NativeAotTests() =
 
   let badStructUnionTest =
     """
@@ -381,10 +387,10 @@ let show n = String.Format("{0}", n)
   member _.``[NativeAot] Walk Survives A Deeply Nested Literal``() =
     assertOne (printfMsg "sprintf") (deepRows + 4) 4 badDeepArrayTest
 
-  /// Both rules hold outside strict mode too. `isStrict` is shared by every
-  /// test, so this one runs apart from the parallel ones.
+  /// Both rules hold in strict mode only. `isStrict` is shared by every test,
+  /// so this one runs apart from the parallel ones.
   [<TestMethod; DoNotParallelize>]
-  member _.``[NativeAot] Rules Hold Outside Strict``() =
+  member _.``[NativeAot] Rules Are Silent Outside Strict``() =
     isStrict <- false
     try
       for source in [ badSprintfTest
@@ -394,11 +400,6 @@ let show n = String.Format("{0}", n)
                       badSpecifierTest
                       badStructUnionTest
                       badStructRecordTest ] do
-        let ex =
-          Assert.ThrowsException<LintException>(fun () ->
-            Program.linterForFs.Lint(FakeFsPath, source))
-        match ex :> exn with
-        | LintException msg -> Assert.IsTrue(isAotReport msg, msg)
-        | _ -> Assert.Fail "Expected LintException"
+        Assert.IsTrue(List.isEmpty (aotErrorsAs false source), source)
     finally
       isStrict <- true

@@ -8,22 +8,23 @@ type TryWithTests() =
   [<TestMethod>]
   member _.``[TryWith] Single case without bar - good``() =
     "let test () =\n" +
-    "  printfn \"start\"\n" +
-    "  try riskyOp () with ex -> printfn \"error\"\n"
+    "  Console.WriteLine \"start\"\n" +
+    "  try riskyOp () with ex -> Console.WriteLine \"error\"\n"
     |> lint
 
   [<TestMethod>]
   member _.``[TryWith] Single specific exception without bar - good``() =
     "let test () =\n" +
-    "  printfn \"start\"\n" +
-    "  try riskyOp () with :? System.IO.IOException as ex -> printfn \"IO\"\n"
+    "  Console.WriteLine \"start\"\n" +
+    "  try riskyOp () with :? System.IO.IOException as ex -> " +
+    "Console.WriteLine \"IO\"\n"
     |> lint
 
   [<TestMethod>]
   member _.``[TryWith] Single wildcard without bar - good``() =
     "let test () =\n" +
-    "  printfn \"start\"\n" +
-    "  try riskyOp () with _ -> printfn \"error\"\n"
+    "  Console.WriteLine \"start\"\n" +
+    "  try riskyOp () with _ -> Console.WriteLine \"error\"\n"
     |> lint
 
   [<TestMethod>]
@@ -32,9 +33,9 @@ type TryWithTests() =
     "  try\n" +
     "    riskyOp ()\n" +
     "  with\n" +
-    "  | System.IO.IOException as ex -> printfn \"IO\"\n" +
-    "  | System.TimeoutException as ex -> printfn \"Timeout\"\n" +
-    "  | _ -> printfn \"Other\"\n"
+    "  | System.IO.IOException as ex -> Console.WriteLine \"IO\"\n" +
+    "  | System.TimeoutException as ex -> Console.WriteLine \"Timeout\"\n" +
+    "  | _ -> Console.WriteLine \"Other\"\n"
     |> lint
 
   [<TestMethod>]
@@ -43,8 +44,8 @@ type TryWithTests() =
     "  try\n" +
     "    riskyOp ()\n" +
     "  with\n" +
-    "  | :? System.IO.IOException -> printfn \"IO\"\n" +
-    "  | _ -> printfn \"Other\"\n"
+    "  | :? System.IO.IOException -> Console.WriteLine \"IO\"\n" +
+    "  | _ -> Console.WriteLine \"Other\"\n"
     |> lint
 
   [<TestMethod>]
@@ -53,7 +54,7 @@ type TryWithTests() =
     "  try\n" +
     "    riskyOp ()\n" +
     "  with | ex ->\n" +
-    "    printfn \"error\"\n"
+    "    Console.WriteLine \"error\"\n"
     |> lintAssert
 
   [<TestMethod>]
@@ -63,7 +64,7 @@ type TryWithTests() =
     "    riskyOp ()\n" +
     "  with\n" +
     "  | :? System.IO.IOException as ex ->\n" +
-    "    printfn \"IO error\"\n"
+    "    Console.WriteLine \"IO error\"\n"
     |> lintAssert
 
   [<TestMethod>]
@@ -72,7 +73,7 @@ type TryWithTests() =
     "  try\n" +
     "    riskyOp ()\n" +
     "  with | _ ->\n" +
-    "    printfn \"error\"\n"
+    "    Console.WriteLine \"error\"\n"
     |> lintAssert
 
   [<TestMethod>]

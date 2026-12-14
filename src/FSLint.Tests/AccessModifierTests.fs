@@ -115,5 +115,5 @@ type AccessModifierTests() =
     "\n" +
     "  member _.DoSomething() =\n" +
     "    this.IncrementState()\n" +
-    "    printfn \"%d\" state\n"
+    "    Console.WriteLine state\n"
     |> lint

@@ -29,7 +29,7 @@ let fn () =
   let goodStructTupleTest =
     """
 let fn () =
-  printfn "anchor"
+  Console.WriteLine "anchor"
   struct (shortOne, shortTwo, shortThree)
 """
 
@@ -54,7 +54,7 @@ let fn () =
   let goodPlainTupleTest =
     """
 let fn () =
-  printfn "anchor"
+  Console.WriteLine "anchor"
   (shortOne, shortTwo, shortThree)
 """
 

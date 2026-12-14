@@ -39,7 +39,7 @@ let bar = 2
   member _.``[Declaration] Single line fits in 80 columns``() =
     let code =
       """
-let func = printfn "hello"
+let func = Console.WriteLine "hello"
 """
     lint code
 
@@ -134,8 +134,8 @@ let processData input =
     "let cond = true\n" +
     "let a =\n" +
     "  if cond then\n" +
-    "    printfn \"one\"\n" +
-    "    printfn \"two\"\n" +
+    "    Console.WriteLine \"one\"\n" +
+    "    Console.WriteLine \"two\"\n" +
     "  else\n" +
     "    ()\n"
     |> lint

@@ -209,11 +209,10 @@ module Diagnostics =
           if isNull path || String.IsNullOrEmpty path then ""
           else Path.GetFileName path
         if String.IsNullOrEmpty fileName then
-          Console.Error.WriteLine(
-            sprintf "Line %d: %O" range.StartLine message)
+          Console.Error.WriteLine $"Line {range.StartLine}: {message}"
         else
-          Console.Error.WriteLine(
-            sprintf "[%s] Line %d: %O" fileName range.StartLine message)
+          $"[{fileName}] Line {range.StartLine}: {message}"
+          |> Console.Error.WriteLine
         Console.Error.WriteLine(
           src.GetLineString(range.StartLine - 1))
         Console.Error.WriteLine(
@@ -227,14 +226,11 @@ module Diagnostics =
         if String.IsNullOrEmpty filePath then "" else Path.GetFileName filePath
       for error in List.rev errors do
         if String.IsNullOrEmpty fileName then
-          Console.Error.WriteLine(
-            sprintf "Line %d: %O" error.Range.StartLine error.Message)
+          $"Line {error.Range.StartLine}: {error.Message}"
+          |> Console.Error.WriteLine
         else
-          Console.Error.WriteLine(
-            sprintf "[%s] Line %d: %O"
-              fileName
-              error.Range.StartLine
-              error.Message)
+          $"[{fileName}] Line {error.Range.StartLine}: {error.Message}"
+          |> Console.Error.WriteLine
         Console.Error.WriteLine error.LineContent
         Console.Error.WriteLine error.ColumnIndicator
     )

@@ -156,11 +156,16 @@ module Diagnostics =
   let setCliEditorConfig config =
     install { current () with EditorConfig = config }
 
-  let getCurrentMaxLineLength () =
+  let private currentEditorConfig () =
     let state = current ()
     match state.Context with
-    | Some ctx -> ctx.EditorConfig.MaxLineLength
-    | None -> state.EditorConfig.MaxLineLength
+    | Some ctx -> ctx.EditorConfig
+    | None -> state.EditorConfig
+
+  let getCurrentMaxLineLength () = (currentEditorConfig ()).MaxLineLength
+
+  /// True when the project is said to be compiled with `--reflectionfree`.
+  let isReflectionFree () = (currentEditorConfig ()).ReflectionFree
 
   let exitWithError (message: string) =
     Console.WriteLine message

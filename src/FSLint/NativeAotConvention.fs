@@ -382,8 +382,10 @@ let private bareStructName extended (SynTypeDefn(typeInfo = info
 /// A struct record or union is given a ToString that formats it with printf
 /// '%+A', which throws under Native AOT for a value type. One that overrides
 /// ToString, itself or in an intrinsic extension in the same file, is safe.
+/// So is every one of them under `--reflectionfree`, which generates a ToString
+/// without printf.
 let checkStructToString src (modules: SynModuleOrNamespace list) =
-  if isStrict then
+  if isStrict && not (isReflectionFree ()) then
     let typeDefns =
       modules
       |> List.collect (fun (SynModuleOrNamespace(decls = decls)) ->

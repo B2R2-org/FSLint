@@ -2,6 +2,13 @@
 
 All notable changes to the FSLint extension.
 
+## 1.3.1
+
+- Add `fslint_reflection_free` to `.editorconfig`, off by default. Set it to
+  `true` in a project compiled with `--reflectionfree`, and strict mode no
+  longer asks a struct record or union to override `ToString`: the one F#
+  generates there does not go through printf. The printf rules stay on.
+
 ## 1.3.0
 
 - Add Native AOT rules to strict mode. Report a printf-family function

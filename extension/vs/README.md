@@ -75,6 +75,13 @@ FSLint respects `.editorconfig` settings in your workspace:
 max_line_length = 120  # Default: 80
 ```
 
+If your project is compiled with `--reflectionfree`, turn this on so that
+strict mode does not ask struct records and unions to override `ToString`:
+```ini
+[*.fs]
+fslint_reflection_free = true
+```
+
 ## Release Notes
 
 See the [changelog](../vscode/CHANGELOG.md) for the full history.

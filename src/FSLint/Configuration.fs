@@ -4,9 +4,15 @@ open System
 open System.IO
 
 (* TODO: Add Indentation check *)
-type EditorConfig = { MaxLineLength: int }
+type EditorConfig =
+  { MaxLineLength: int
+    /// The project is compiled with `--reflectionfree`, so the ToString that
+    /// F# generates does not go through printf.
+    ReflectionFree: bool }
 
-let defaultSettings = { MaxLineLength = 80 }
+let defaultSettings =
+  { MaxLineLength = 80
+    ReflectionFree = false }
 
 let private parseSettings lines (fileName: string) =
   let processLine (inSection, settings) (line: string) =
@@ -34,6 +40,12 @@ let private parseSettings lines (fileName: string) =
               { settings with MaxLineLength = length }
             | _ ->
               settings
+          | "fslint_reflection_free" ->
+            match Boolean.TryParse value with
+            | true, enabled ->
+              { settings with ReflectionFree = enabled }
+            | _ ->
+              { settings with ReflectionFree = defaultSettings.ReflectionFree }
           | _ ->
             settings
         inSection, newSettings

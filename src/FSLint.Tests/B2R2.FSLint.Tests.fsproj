@@ -49,6 +49,7 @@
     <Compile Include="RowLengthTests.fs" />
     <Compile Include="NativeAotTests.fs" />
     <Compile Include="NativeAotCoverageTests.fs" />
+    <Compile Include="ReflectionFreeTests.fs" />
   </ItemGroup>
 
   <ItemGroup>
